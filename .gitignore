@@ -39,5 +39,8 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+# Test project (not part of main source)
+Test/
+
 # Misc
 =2.8
