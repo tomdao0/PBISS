@@ -1,0 +1,103 @@
+{% load static %}
+<nav
+  id="sidebar"
+  class="bg-dark text-white d-flex flex-column"
+  style="min-width: 240px; min-height: 100vh"
+>
+  <div class="sidebar-brand px-3 py-4 border-bottom border-secondary">
+    <a
+      href="{% url 'accounts:dashboard' %}"
+      class="text-white text-decoration-none"
+    >
+      <i class="bi bi-bar-chart-fill me-2 text-primary"></i>
+      <strong>PBI Portal</strong>
+    </a>
+  </div>
+
+  <ul class="nav flex-column px-2 py-3 flex-grow-1">
+    {% if user.role == 'superadmin' %}
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'superadmin:dashboard' %}"
+        class="nav-link text-white rounded {% if request.resolver_match.url_name == 'dashboard' and 'superadmin' in request.resolver_match.namespace %}active{% endif %}"
+      >
+        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'superadmin:tenant_list' %}"
+         class="nav-link text-white rounded {% if 'tenant' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="bi bi-building me-2"></i>Tenants
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'superadmin:report_list' %}"
+        class="nav-link text-white rounded {% if 'report' in request.resolver_match.url_name %}active{% endif %}"
+      >
+        <i class="bi bi-file-bar-graph me-2"></i>Reports
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'superadmin:assignment_matrix' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-grid-3x3-gap me-2"></i>Assignment Matrix
+      </a>
+    </li>
+
+    {% elif user.role == 'admin' %}
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'admin_panel:dashboard' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'admin_panel:user_list' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-people me-2"></i>My Users
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'admin_panel:group_list' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-collection me-2"></i>Groups
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'admin_panel:report_list' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-file-bar-graph me-2"></i>My Reports
+      </a>
+    </li>
+
+    {% else %}
+    <li class="nav-item mb-1">
+      <a
+        href="{% url 'reports:dashboard' %}"
+        class="nav-link text-white rounded"
+      >
+        <i class="bi bi-house me-2"></i>My Reports
+      </a>
+    </li>
+    {% endif %}
+  </ul>
+
+  <div class="px-3 py-3 border-top border-secondary">
+    <small class="text-muted d-block mb-1">
+      <i class="bi bi-person-circle me-1"></i>{{
+      user.get_full_name|default:user.email }}
+    </small>
+    <small class="badge bg-secondary">{{ user.get_role_display }}</small>
+  </div>
+</nav>

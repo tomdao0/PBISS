@@ -1,0 +1,10 @@
+Django>=5.0,<6.0
+Pillow>=10.0
+msal>=1.24
+PyJWT>=2.8
+requests>=2.31
+python-decouple>=3.8
+whitenoise>=6.6
+gunicorn>=21.2
+mssql-django>=1.4
+pyodbc>=5.0

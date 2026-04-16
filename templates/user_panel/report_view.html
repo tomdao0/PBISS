@@ -1,0 +1,297 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ report.display_name }}{% endblock %}
+{% block extra_css %}
+<style>
+  #reportContainer {
+    width: 100%;
+    height: calc(100vh - 148px);
+    border: none;
+    border-radius: 0 0 10px 10px;
+  }
+  #reportContainer.with-page-nav {
+    height: calc(100vh - 192px);
+  }
+  #pbiPageNav {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    background: #fff;
+    border-left: 1px solid #dee2e6;
+    border-right: 1px solid #dee2e6;
+    border-bottom: 1px solid #dee2e6;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  #pbiPageNav::-webkit-scrollbar { display: none; }
+  #pbiPageNav .page-btn {
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    padding: 3px 12px;
+    border-radius: 20px;
+    border: 1px solid #dee2e6;
+    background: transparent;
+    color: #495057;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  #pbiPageNav .page-btn:hover { background: #f0f4ff; color: #0d6efd; border-color: #0d6efd; }
+  #pbiPageNav .page-btn.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+  #embedLoadingState,
+  #embedErrorState {
+    height: calc(100vh - 148px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    color: #6c757d;
+  }
+  #embedErrorState {
+    display: none;
+  }
+  #pbiToolbar {
+    display: none;
+  }
+  #pbiToastContainer {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 280px;
+  }
+  /* Offcanvas wider on desktop */
+  #emailPanel {
+    width: min(680px, 95vw);
+  }
+  #emailPanelBody {
+    overflow-y: auto;
+    flex: 1;
+  }
+  .offcanvas-body {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  #emailPanelBodyWrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+  }
+</style>
+{% endblock %}
+{% block content %}
+{% csrf_token %}
+
+<!-- Header bar -->
+<div class="d-flex align-items-center mb-2 gap-2 flex-wrap">
+  <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <div class="flex-grow-1">
+    <h5 class="fw-bold mb-0">{{ original_report.display_name|default:report.display_name }}</h5>
+    {% if report.description %}
+    <small class="text-muted">{{ report.description }}</small>
+    {% endif %}
+  </div>
+  {% if is_preview %}
+  <span class="badge bg-warning text-dark">Preview (SuperAdmin)</span>
+  {% endif %}
+</div>
+
+{% if group_accesses %}
+<div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+  <small class="text-muted">View as:</small>
+  <a href="{% url 'reports:detail' token_report_pk|default:report.pk %}"
+     class="btn btn-sm {% if not active_ga %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+    <i class="bi bi-person-badge me-1"></i>Original
+  </a>
+  {% for ga in group_accesses %}
+  <a href="{% url 'reports:detail' token_report_pk|default:report.pk %}?group_clone={{ ga.cloned_report_id }}"
+     class="btn btn-sm {% if active_ga.pk == ga.pk %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+    <i class="bi bi-collection me-1"></i>{{ ga.group.name }}
+    <span class="badge bg-light text-dark ms-1">{{ ga.allowed_pages|length }}p</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Toolbar -->
+<div
+  id="pbiToolbar"
+  class="d-flex align-items-center gap-2 px-3 py-2 bg-white border rounded-top"
+>
+  <span class="text-muted small me-auto">
+    <i class="bi bi-bar-chart me-1 text-primary"></i>
+    <span id="pbiCurrentPage"></span>
+  </span>
+  <span class="text-muted small d-none d-md-inline">
+    <i class="bi bi-envelope me-1 text-primary"></i>Right-click a table visual →
+    <strong>Send Email to list</strong>
+  </span>
+
+
+  <!-- Bookmarks -->
+  <div class="dropdown">
+    <button
+      class="btn btn-sm btn-outline-secondary"
+      data-bs-toggle="dropdown"
+      data-bs-auto-close="outside"
+      title="Bookmarks"
+    >
+      <i class="bi bi-bookmark"></i>
+    </button>
+    <ul
+      class="dropdown-menu dropdown-menu-end"
+      id="pbiBookmarkMenu"
+      style="min-width:230px"
+    >
+      <li>
+        <button class="dropdown-item" onclick="PBIEmbed.captureBookmark()">
+          <i class="bi bi-camera me-2 text-primary"></i>Save current view
+        </button>
+      </li>
+      <li><hr class="dropdown-divider" id="pbiBookmarkDivider"></li>
+      <li id="pbiBookmarkEmpty">
+        <span class="dropdown-item-text text-muted small">No saved bookmarks</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Export CSV -->
+  <button
+    class="btn btn-sm btn-outline-secondary"
+    onclick="PBIEmbed.exportToCsv()"
+    title="Export table to CSV"
+  >
+    <i class="bi bi-download"></i>
+  </button>
+
+  <!-- Page Navigator -->
+  <div class="dropdown">
+    <button
+      class="btn btn-sm btn-outline-secondary"
+      data-bs-toggle="dropdown"
+      onclick="PBIEmbed.populatePageNav()"
+      title="Switch page"
+    >
+      <i class="bi bi-layout-text-window"></i>
+    </button>
+    <ul
+      class="dropdown-menu dropdown-menu-end"
+      id="pbiPageMenu"
+      style="min-width:180px"
+    >
+      <li><span class="dropdown-item-text text-muted small">Loading…</span></li>
+    </ul>
+  </div>
+
+  <div class="vr"></div>
+
+  <button
+    class="btn btn-sm btn-outline-secondary"
+    onclick="PBIEmbed.refreshReport()"
+    title="Refresh data"
+  >
+    <i class="bi bi-arrow-repeat"></i>
+  </button>
+  <button
+    class="btn btn-sm btn-outline-secondary"
+    onclick="PBIEmbed.printReport()"
+    title="Print"
+  >
+    <i class="bi bi-printer"></i>
+  </button>
+  <button
+    class="btn btn-sm btn-outline-secondary"
+    onclick="PBIEmbed.toggleFullscreen()"
+    title="Fullscreen"
+  >
+    <i class="bi bi-fullscreen"></i>
+  </button>
+</div>
+
+<!-- Page nav bar -->
+<div id="pbiPageNav"></div>
+
+<!-- Loading state -->
+<div id="embedLoadingState">
+  <div class="spinner-border text-primary" role="status"></div>
+  <span>Loading report…</span>
+</div>
+
+<!-- Error state -->
+<div id="embedErrorState">
+  <i
+    class="bi bi-exclamation-triangle-fill text-danger"
+    style="font-size: 2.5rem"
+  ></i>
+  <div class="fw-semibold">Failed to load report</div>
+  <div
+    id="embedErrorMsg"
+    class="text-muted small text-center"
+    style="max-width: 400px"
+  ></div>
+  <button class="btn btn-outline-primary" onclick="PBIEmbed.retry()">
+    <i class="bi bi-arrow-repeat me-2"></i>Retry
+  </button>
+</div>
+
+<!-- Report container -->
+<div id="reportContainer"></div>
+
+<!-- Toast container -->
+<div id="pbiToastContainer"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     EMAIL PANEL  (Bootstrap Offcanvas — slides in from right)
+     ═══════════════════════════════════════════════════════════════════════ -->
+<div
+  class="offcanvas offcanvas-end"
+  tabindex="-1"
+  id="emailPanel"
+  data-bs-scroll="true"
+>
+  <div class="offcanvas-header border-bottom">
+    <h5 class="offcanvas-title fw-bold" id="emailPanelTitle">
+      <i class="bi bi-envelope-fill me-2 text-primary"></i>Send Email
+    </h5>
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="offcanvas"
+    ></button>
+  </div>
+
+  <div class="offcanvas-body">
+    <!-- Dynamic content rendered by embed.js -->
+    <div id="emailPanelBodyWrap">
+      <div id="emailPanelBody"></div>
+    </div>
+
+    <!-- Footer buttons — always visible at bottom -->
+    <div
+      id="emailPanelFooter"
+      class="border-top px-3 py-3 d-flex justify-content-end gap-2 bg-white"
+    ></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/powerbi-client@2.23.1/dist/powerbi.min.js"></script>
+<script src="{% static 'js/embed.js' %}"></script>
+<script>
+  PBIEmbed.init(
+    "{% url 'reports:embed_token' token_report_pk|default:report.pk %}{% if active_ga %}?group_clone={{ active_ga.cloned_report_id }}{% endif %}",
+    "reportContainer",
+    "{{ azure_client_id }}",
+    "{{ azure_tenant_id }}",
+    {% if request.user.role == 'user' %}false{% else %}true{% endif %},
+  );
+</script>
+{% endblock %}

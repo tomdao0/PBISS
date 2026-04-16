@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block title %}Assign Report{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4 gap-3">
+  <a
+    href="{% url 'superadmin:report_list' %}"
+    class="btn btn-outline-secondary btn-sm"
+  >
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h4 class="fw-bold mb-0">Assign Report: {{ report.display_name }}</h4>
+</div>
+
+<div class="row g-4">
+  <!-- Assign form -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-plus-circle me-2 text-primary"></i>Assign to Tenant
+      </div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %} {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ field.label }}</label>
+            {{ field }} {% if field.help_text %}
+            <div class="form-text">{{ field.help_text }}</div>
+            {% endif %} {% if field.errors %}
+            <div class="text-danger small">{{ field.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-check2 me-2"></i>Save Assignment
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Current assignments -->
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-list-check me-2"></i>Current Assignments ({{
+        existing_assignments.count }})
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Tenant</th>
+              <th>RLS Role</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in existing_assignments %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ a.tenant.name }}</div>
+                <small class="text-muted"
+                  >{{ a.assigned_at|date:"M d, Y" }}</small
+                >
+              </td>
+              <td>
+                {% if a.rls_role %}
+                <code class="small">{{ a.rls_role }}</code>
+                {% else %}
+                <span class="text-muted">None</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if a.is_active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+              </td>
+              <td>
+                <form
+                  method="post"
+                  action="{% url 'superadmin:report_unassign' report.pk a.tenant.pk %}"
+                  onsubmit="return confirm('Remove this assignment?');"
+                >
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-x"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4" class="text-center text-muted py-3">
+                Not assigned to any tenant yet.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

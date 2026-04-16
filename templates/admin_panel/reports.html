@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Reports — {{ tenant.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0">
+    <i class="bi bi-file-bar-graph me-2 text-primary"></i>Reports
+    <span class="text-muted fw-normal fs-6 ms-2">{{ tenant.name }}</span>
+  </h4>
+</div>
+
+<div class="row g-3">
+  {% for a in assignments %}
+  <div class="col-sm-6 col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-start gap-3">
+          <div
+            class="rounded-circle bg-primary bg-opacity-10 p-3 flex-shrink-0"
+          >
+            <i class="bi bi-bar-chart-fill text-primary fs-5"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h6 class="fw-semibold mb-1">{{ a.report.display_name }}</h6>
+            {% if a.report.description %}
+            <p class="text-muted small mb-2">
+              {{ a.report.description|truncatechars:80 }}
+            </p>
+            {% endif %}
+            <small class="text-muted">
+              <i class="bi bi-collection me-1"></i>{{ a.report.workspace.display_name|default:'Unknown workspace' }}
+            </small>
+          </div>
+        </div>
+      </div>
+      <div class="card-footer bg-white border-top-0 pt-0 d-flex flex-column gap-2">
+        {% if a.group_accesses %}
+        {% for ga in a.group_accesses %}
+        <div class="d-flex align-items-center gap-2 px-1">
+          <i class="bi bi-collection text-primary small"></i>
+          <small class="flex-grow-1 fw-semibold">{{ ga.group.name }}</small>
+          {% if ga.status == 'ready' %}
+          <span class="badge bg-success">{{ ga.allowed_pages|length }}p</span>
+          <a href="{% url 'reports:detail' a.report.pk %}?group_clone={{ ga.cloned_report_id }}"
+             class="btn btn-xs btn-outline-primary btn-sm py-0 px-1">
+            <i class="bi bi-eye"></i>
+          </a>
+          {% elif ga.status == 'processing' %}
+          <span class="badge bg-warning text-dark">Processing</span>
+          {% elif ga.status == 'failed' %}
+          <span class="badge bg-danger">Failed</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <span class="badge bg-success w-100 text-center py-1">
+          <i class="bi bi-unlock me-1"></i>All users
+        </span>
+        {% endif %}
+        <div class="d-flex gap-2">
+          <a href="{% url 'reports:detail' a.report.pk %}" class="btn btn-primary flex-grow-1">
+            <i class="bi bi-eye me-1"></i>View
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-file-earmark-bar-graph fs-1 d-block mb-3"></i>
+      No reports have been assigned to your tenant yet.<br />
+      Contact your Super Admin to assign reports.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

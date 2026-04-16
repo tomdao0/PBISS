@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% block title %}Tenants{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0"><i class="bi bi-building me-2 text-primary"></i>Tenants</h4>
+  <a href="{% url 'superadmin:tenant_create' %}" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>New Tenant
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Tenant</th>
+          <th>Admins</th>
+          <th>Email Domains</th>
+          <th>Azure Group</th>
+          <th>Users</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tenant in tenants %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% if tenant.logo %}
+              <img src="{{ tenant.logo.url }}" alt="" style="width:32px;height:32px;object-fit:contain;border-radius:4px;">
+              {% else %}
+              <div class="rounded bg-primary bg-opacity-10 d-flex align-items-center justify-content-center" style="width:32px;height:32px;">
+                <i class="bi bi-building text-primary small"></i>
+              </div>
+              {% endif %}
+              <span class="fw-semibold">{{ tenant.name }}</span>
+            </div>
+          </td>
+          <td>
+            {% for a in tenant.admins.all %}
+            <span class="badge bg-light text-dark border me-1">{{ a.email }}</span>
+            {% empty %}
+            <span class="badge bg-warning text-dark">Unassigned</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% for d in tenant.email_domains.all %}
+            <span class="badge bg-light text-dark border me-1">@{{ d.domain }}</span>
+            {% empty %}
+            <span class="text-muted small">—</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% if tenant.azure_group_name %}
+            <span class="badge bg-light text-dark border"><i class="bi bi-microsoft me-1"></i>{{ tenant.azure_group_name }}</span>
+            {% else %}
+            <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+          <td><span class="badge bg-secondary">{{ tenant.get_member_count }}</span></td>
+          <td>
+            {% if tenant.is_active %}
+            <span class="badge bg-success">Active</span>
+            {% else %}
+            <span class="badge bg-secondary">Inactive</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1 justify-content-end">
+              <button class="btn btn-sm btn-outline-success" title="Manage admins"
+                      data-bs-toggle="modal" data-bs-target="#adminModal{{ tenant.pk }}">
+                <i class="bi bi-person-gear"></i>
+              </button>
+              <a href="{% url 'superadmin:tenant_edit' tenant.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <form method="post" action="{% url 'superadmin:tenant_delete' tenant.pk %}" class="d-inline"
+                    onsubmit="return confirm('Delete tenant {{ tenant.name }}? This cannot be undone.')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+
+        <!-- Manage Admins Modal -->
+        <div class="modal fade" id="adminModal{{ tenant.pk }}" tabindex="-1">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-gear me-2"></i>Manage Admins — {{ tenant.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+
+                <!-- Current admins -->
+                <div class="mb-3">
+                  <label class="form-label fw-semibold small text-muted text-uppercase">Current Admins</label>
+                  {% for a in tenant.admins.all %}
+                  <div class="d-flex align-items-center justify-content-between py-1 border-bottom">
+                    <span class="small">{{ a.email }}{% if a.get_full_name %} <span class="text-muted">({{ a.get_full_name }})</span>{% endif %}</span>
+                    <form method="post" action="{% url 'superadmin:tenant_assign_admin' tenant.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="remove">
+                      <input type="hidden" name="admin_pk" value="{{ a.pk }}">
+                      <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Remove">
+                        <i class="bi bi-x"></i>
+                      </button>
+                    </form>
+                  </div>
+                  {% empty %}
+                  <p class="text-muted small">No admins assigned yet.</p>
+                  {% endfor %}
+                </div>
+
+                <hr>
+
+                <!-- Add by email -->
+                <div>
+                  <label class="form-label fw-semibold small text-muted text-uppercase">Add by Email</label>
+                  <p class="text-muted small mb-2">Type email or name — new admin account will be created if it doesn't exist.</p>
+                  <form method="post" action="{% url 'superadmin:tenant_assign_admin' tenant.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_email">
+                    <div class="mb-2">
+                      <input type="text" name="email" id="emailInput{{ tenant.pk }}"
+                             class="form-control form-control-sm"
+                             placeholder="Type email or name to search..."
+                             autocomplete="off" required
+                             data-suggestions="{{ tenant.pk }}">
+                      <div id="acList{{ tenant.pk }}" class="list-group mt-1" style="display:none;max-height:160px;overflow-y:auto;"></div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary">
+                      <i class="bi bi-plus-circle me-1"></i>Add
+                    </button>
+                  </form>
+                </div>
+
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {% empty %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            <i class="bi bi-building fs-2 d-block mb-2"></i>
+            No tenants yet. <a href="{% url 'superadmin:tenant_create' %}">Create one</a>.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Admin search filter
+  document.querySelectorAll('.admin-search').forEach(input => {
+    input.addEventListener('input', function () {
+      const q = this.value.toLowerCase();
+      const listId = this.dataset.target;
+      document.querySelectorAll(`#${listId} .admin-option`).forEach(row => {
+        row.style.display = row.dataset.email.includes(q) ? '' : 'none';
+      });
+    });
+  });
+
+  // Staff email autocomplete — inline list inside modal
+  const staffData = {
+    {% for tenant in tenants %}
+    {{ tenant.pk }}: [{% for se in tenant.staff_email_suggestions %}{"e":"{{ se.email|escapejs }}","n":"{{ se.staff_name|escapejs }}"},{% endfor %}],
+    {% endfor %}
+  };
+
+  document.querySelectorAll('[data-suggestions]').forEach(function(input) {
+    var pk = input.dataset.suggestions;
+    var list = document.getElementById('acList' + pk);
+    var data = staffData[pk] || [];
+
+    input.addEventListener('input', function() {
+      var q = this.value.toLowerCase().trim();
+      list.innerHTML = '';
+      if (!q) { list.style.display = 'none'; return; }
+      var matches = data.filter(function(s) {
+        return s.e.toLowerCase().indexOf(q) !== -1 || s.n.toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 15);
+      if (!matches.length) { list.style.display = 'none'; return; }
+      matches.forEach(function(s) {
+        var a = document.createElement('a');
+        a.href = '#';
+        a.className = 'list-group-item list-group-item-action py-2 px-3';
+        a.innerHTML = '<span class="small fw-semibold">' + s.e + '</span> <span class="text-muted small">' + s.n + '</span>';
+        a.addEventListener('click', function(e) {
+          e.preventDefault();
+          input.value = s.e;
+          list.style.display = 'none';
+          list.innerHTML = '';
+        });
+        list.appendChild(a);
+      });
+      list.style.display = 'block';
+    });
+  });
+</script>
+{% endblock %}

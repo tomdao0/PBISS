@@ -1,0 +1,479 @@
+{% extends 'base.html' %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/powerbi-client@2.23.1/dist/powerbi.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4 gap-3">
+  <a href="{% url 'admin_panel:group_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-collection me-2 text-primary"></i>{{ group.name }}</h4>
+    <small class="text-muted">{{ tenant.name }}</small>
+  </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-4" id="groupTabs">
+  <li class="nav-item">
+    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-members">
+      <i class="bi bi-people me-1"></i>Members
+      <span class="badge bg-primary ms-1">{{ users|length }}</span>
+    </button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-reports">
+      <i class="bi bi-file-bar-graph me-1"></i>Report Access
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+
+  <!-- Members Tab -->
+  <div class="tab-pane fade show active" id="tab-members">
+    <div class="row">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            {% if users %}
+            <form method="post">
+              {% csrf_token %}
+              <p class="text-muted small mb-3">Tick the users who belong to this group.</p>
+              <div class="d-flex gap-2 mb-3">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAll(true)">Select all</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAll(false)">Deselect all</button>
+              </div>
+              <div class="list-group mb-4">
+                {% for item in users %}
+                <label class="list-group-item list-group-item-action d-flex align-items-center gap-3">
+                  <input type="checkbox" name="user_ids" value="{{ item.membership.user.pk }}"
+                         class="form-check-input user-chk" {% if item.in_group %}checked{% endif %}>
+                  <div>
+                    <div class="fw-semibold">{{ item.membership.user.get_full_name|default:item.membership.user.email }}</div>
+                    <small class="text-muted">{{ item.membership.user.email }}</small>
+                  </div>
+                </label>
+                {% endfor %}
+              </div>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check2 me-1"></i>Save Members
+              </button>
+            </form>
+            {% else %}
+            <div class="text-center text-muted py-4">
+              <i class="bi bi-people fs-1 d-block mb-3"></i>
+              No users in this tenant yet. <a href="{% url 'admin_panel:user_create' %}">Add users first.</a>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report Access Tab -->
+  <div class="tab-pane fade" id="tab-reports">
+    {% if report_access %}
+    <div class="row g-3">
+      {% for item in report_access %}
+      <div class="col-12" id="report-card-{{ item.assignment.report.pk }}">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <div class="d-flex align-items-start justify-content-between gap-3">
+              <div class="flex-grow-1">
+                <h6 class="fw-semibold mb-1">
+                  <i class="bi bi-bar-chart-fill text-primary me-2"></i>{{ item.assignment.report.display_name }}
+                </h6>
+                <small class="text-muted">{{ item.assignment.report.workspace.display_name|default:'—' }}</small>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                {% if item.access %}
+                  {% if item.access.status == 'ready' %}
+                  <span class="badge bg-success" id="status-badge-{{ item.assignment.report.pk }}">
+                    <i class="bi bi-check2 me-1"></i>Ready
+                    ({{ item.access.allowed_pages|length }} page{{ item.access.allowed_pages|length|pluralize }})
+                  </span>
+                  {% elif item.access.status == 'processing' %}
+                  <span class="badge bg-warning text-dark" id="status-badge-{{ item.assignment.report.pk }}">
+                    <i class="bi bi-hourglass-split me-1"></i>Processing
+                  </span>
+                  {% elif item.access.status == 'failed' %}
+                  <span class="badge bg-danger" id="status-badge-{{ item.assignment.report.pk }}">
+                    <i class="bi bi-x me-1"></i>Failed
+                  </span>
+                  {% endif %}
+                  <button class="btn btn-sm btn-outline-secondary"
+                          onclick="toggleConfig({{ item.assignment.report.pk }})">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger"
+                          onclick="removeAccess({{ group.pk }}, {{ item.access.pk }}, {{ item.assignment.report.pk }})">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                {% else %}
+                <span class="badge bg-secondary" id="status-badge-{{ item.assignment.report.pk }}">
+                  <i class="bi bi-dash me-1"></i>Not configured
+                </span>
+                <button class="btn btn-sm btn-primary"
+                        onclick="toggleConfig({{ item.assignment.report.pk }})">
+                  <i class="bi bi-plus-lg me-1"></i>Configure
+                </button>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Page config panel (hidden by default) -->
+            <div id="config-panel-{{ item.assignment.report.pk }}" class="mt-3 d-none">
+              <hr class="my-2">
+              <div id="pages-loading-{{ item.assignment.report.pk }}" class="text-muted small">
+                <div class="spinner-border spinner-border-sm me-2"></div>Loading pages...
+              </div>
+              <div id="pages-content-{{ item.assignment.report.pk }}" class="d-none">
+                <p class="text-muted small mb-2">Select pages this group can view:</p>
+                <div class="d-flex gap-2 mb-2">
+                  <button type="button" class="btn btn-xs btn-outline-secondary btn-sm"
+                          onclick="setPages({{ item.assignment.report.pk }}, true)">All</button>
+                  <button type="button" class="btn btn-xs btn-outline-secondary btn-sm"
+                          onclick="setPages({{ item.assignment.report.pk }}, false)">None</button>
+                </div>
+                <div id="pages-list-{{ item.assignment.report.pk }}" class="list-group mb-3"></div>
+                <button class="btn btn-primary btn-sm"
+                        onclick="applyAccess({{ group.pk }}, {{ item.assignment.report.pk }})">
+                  <i class="bi bi-lightning me-1"></i>Apply (Clone + Publish)
+                </button>
+              </div>
+              <div id="pages-error-{{ item.assignment.report.pk }}" class="d-none text-danger small"></div>
+            </div>
+
+            <!-- Processing overlay (hidden) -->
+            <div id="processing-{{ item.assignment.report.pk }}" class="mt-3 d-none">
+              <hr class="my-2">
+              <div class="d-flex align-items-center gap-2 text-warning">
+                <div class="spinner-border spinner-border-sm"></div>
+                <span id="processing-msg-{{ item.assignment.report.pk }}">Cloning report...</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-file-earmark-bar-graph fs-1 d-block mb-3"></i>
+      No reports assigned to this tenant yet.
+    </div>
+    {% endif %}
+
+    <!-- Hidden div for edit-mode embed (opacity:0 so PBI still renders, unlike visibility:hidden) -->
+    <div id="pbi-edit-container" style="opacity:0;pointer-events:none;position:fixed;top:-9999px;left:-9999px;width:960px;height:640px;"></div>
+  </div>
+
+</div>
+
+<script>
+const GROUP_PK = {{ group.pk }};
+const PAGES_URL = (reportPk) => "{% url 'admin_panel:report_pages' 0 %}".replace('/0/', `/${reportPk}/`);
+const ACCESS_URL = (groupPk) => "{% url 'admin_panel:group_access_config' 0 %}".replace('/0/', `/${groupPk}/`);
+const READY_URL = (groupPk, accessPk) => `/portal/groups/${groupPk}/access/${accessPk}/ready/`;
+const DELETE_URL = (groupPk, accessPk) => `/portal/groups/${groupPk}/access/${accessPk}/delete/`;
+const AZURE_CLIENT_ID = '{{ azure_client_id }}';
+const AZURE_TENANT_ID = '{{ azure_tenant_id }}';
+
+// Track loaded pages per report
+const _loadedPages = {};
+// Track PBI report instance
+let _editReport = null;
+
+function toggleConfig(reportPk) {
+  const panel = document.getElementById(`config-panel-${reportPk}`);
+  const isHidden = panel.classList.contains('d-none');
+  panel.classList.toggle('d-none', !isHidden);
+  if (isHidden) loadPages(reportPk);
+}
+
+async function loadPages(reportPk) {
+  if (_loadedPages[reportPk]) return; // already loaded
+  const loading = document.getElementById(`pages-loading-${reportPk}`);
+  const content = document.getElementById(`pages-content-${reportPk}`);
+  const errorEl = document.getElementById(`pages-error-${reportPk}`);
+  loading.classList.remove('d-none');
+  content.classList.add('d-none');
+  errorEl.classList.add('d-none');
+
+  try {
+    const resp = await fetch(PAGES_URL(reportPk));
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Failed to load pages');
+
+    _loadedPages[reportPk] = data.pages;
+    const listEl = document.getElementById(`pages-list-${reportPk}`);
+
+    // Determine already-allowed pages from badge text if status=ready
+    const badge = document.getElementById(`status-badge-${reportPk}`);
+    const existingAllowed = badge && badge.dataset.allowedPages
+      ? JSON.parse(badge.dataset.allowedPages) : null;
+
+    listEl.innerHTML = data.pages.map(p => `
+      <label class="list-group-item list-group-item-action d-flex align-items-center gap-2">
+        <input type="checkbox" class="form-check-input page-chk-${reportPk}"
+               value="${p.page_name}"
+               ${!existingAllowed || existingAllowed.includes(p.page_name) ? 'checked' : ''}>
+        ${p.display_name}
+      </label>`).join('');
+
+    loading.classList.add('d-none');
+    content.classList.remove('d-none');
+  } catch (e) {
+    loading.classList.add('d-none');
+    errorEl.textContent = e.message;
+    errorEl.classList.remove('d-none');
+  }
+}
+
+function setPages(reportPk, checked) {
+  document.querySelectorAll(`.page-chk-${reportPk}`).forEach(c => c.checked = checked);
+}
+
+async function applyAccess(groupPk, reportPk) {
+  const checkedPages = [...document.querySelectorAll(`.page-chk-${reportPk}:checked`)]
+    .map(c => c.value);
+  if (!checkedPages.length) {
+    alert('Please select at least one page.');
+    return;
+  }
+
+  const configPanel = document.getElementById(`config-panel-${reportPk}`);
+  const processingEl = document.getElementById(`processing-${reportPk}`);
+  const msgEl = document.getElementById(`processing-msg-${reportPk}`);
+
+  configPanel.classList.add('d-none');
+  processingEl.classList.remove('d-none');
+  msgEl.textContent = 'Cloning report in Power BI...';
+
+  try {
+    // Step 1: Clone via backend
+    const resp = await fetch(ACCESS_URL(groupPk), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+      body: JSON.stringify({report_id: reportPk, allowed_pages: checkedPages}),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Clone failed');
+
+    msgEl.textContent = 'Deleting restricted pages...';
+
+    // Step 2: Embed clone in edit mode, delete unwanted pages, save
+    await deleteAndSave(data, checkedPages, groupPk, reportPk, msgEl);
+
+    processingEl.classList.add('d-none');
+    updateStatusBadge(reportPk, 'ready', checkedPages.length);
+
+  } catch (e) {
+    processingEl.classList.add('d-none');
+    alert('Error: ' + e.message);
+    updateStatusBadge(reportPk, 'failed', 0);
+  }
+}
+
+function deleteAndSave(data, allowedPages, groupPk, reportPk, msgEl) {
+  return new Promise((resolve, reject) => {
+    const container = document.getElementById('pbi-edit-container');
+    container.innerHTML = '<div id="pbi-edit-iframe" style="width:960px;height:640px;"></div>';
+
+    const models = window['powerbi-client'].models;
+    console.log('[PBI Clone] Starting embed. Report:', data.cloned_report_id, 'URL:', data.embed_url);
+
+    const embedConfig = {
+      type: 'report',
+      id: data.cloned_report_id,
+      embedUrl: data.embed_url,
+      accessToken: data.edit_token,
+      tokenType: models.TokenType.Embed,
+      viewMode: models.ViewMode.Edit,
+      permissions: models.Permissions.All,
+      settings: { navContentPaneEnabled: false, filterPaneEnabled: false },
+    };
+
+    const editReport = powerbi.embed(document.getElementById('pbi-edit-iframe'), embedConfig);
+    _editReport = editReport;
+
+    // Timeout: if loaded doesn't fire in 90s, fail
+    const timeout = setTimeout(() => {
+      console.error('[PBI Clone] Timeout — loaded event never fired.');
+      cleanup();
+      notifyBackend(false).then(() => reject(new Error('Timeout: report did not load in 90s. Check service principal permissions (must be Admin/Member on workspace).')));
+    }, 90000);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      try { powerbi.reset(document.getElementById('pbi-edit-iframe')); } catch {}
+      container.innerHTML = '';
+    }
+
+    async function notifyBackend(success) {
+      try {
+        await fetch(READY_URL(groupPk, data.access_id), {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrf()},
+          body: JSON.stringify({
+            success,
+            save_as_name: success ? data.save_as_name : undefined,
+          }),
+        });
+      } catch {}
+    }
+
+    // Use 'rendered' (not 'loaded') — fires after edit mode is fully active.
+    // 'loaded' can fire before edit toolbar is ready, causing deletePage to silently no-op.
+    let _started = false;
+
+    editReport.on('rendered', async () => {
+      if (_started) return;
+      _started = true;
+      console.log('[PBI Clone] rendered event fired.');
+      console.log('[PBI Clone] deletePage method:', typeof editReport.deletePage);
+
+      // Extra delay — let edit mode stabilise after first render
+      await new Promise(r => setTimeout(r, 1500));
+
+      try {
+        let pages = await editReport.getPages();
+        console.log('[PBI Clone] Pages found:', pages.map(p => p.name));
+        const toDeleteNames = pages
+          .filter(p => !allowedPages.includes(p.name))
+          .map(p => p.name);
+        const toKeepNames = pages
+          .filter(p => allowedPages.includes(p.name))
+          .map(p => p.name);
+        console.log('[PBI Clone] Pages to keep:', toKeepNames);
+        console.log('[PBI Clone] Pages to delete:', toDeleteNames);
+
+        if (toKeepNames.length === 0) {
+          throw new Error('No allowed pages found in the cloned report. Check page names.');
+        }
+
+        if (toDeleteNames.length === 0) {
+          console.log('[PBI Clone] Nothing to delete, saving...');
+          await editReport.save();
+          await notifyBackend(true);
+          cleanup();
+          resolve();
+          return;
+        }
+
+        // Navigate to a kept page first so we never delete the active page.
+        pages = await editReport.getPages();
+        const activePage = pages.find(p => p.isActive);
+        if (!activePage || !toKeepNames.includes(activePage.name)) {
+          console.log('[PBI Clone] Navigating to kept page:', toKeepNames[0]);
+          await editReport.setPage(toKeepNames[0]);
+          await new Promise(r => setTimeout(r, 1500));
+        }
+
+        for (const pageName of toDeleteNames) {
+          let currentPages = await editReport.getPages();
+          const match = currentPages.find(p => p.name === pageName);
+          if (!match) { console.log('[PBI Clone] Already gone:', pageName); continue; }
+
+          if (match.isActive) {
+            const safe = currentPages.find(p => !toDeleteNames.includes(p.name));
+            if (safe) {
+              console.log('[PBI Clone] Active — navigating away to:', safe.name);
+              await editReport.setPage(safe.name);
+              await new Promise(r => setTimeout(r, 1500));
+            }
+          }
+
+          msgEl.textContent = `Deleting page: ${match.displayName}...`;
+          console.log('[PBI Clone] Calling deletePage:', pageName);
+          await editReport.deletePage(pageName);
+
+          // Verify the deletion actually took effect in-session
+          await new Promise(r => setTimeout(r, 800));
+          currentPages = await editReport.getPages();
+          const stillThere = currentPages.find(p => p.name === pageName);
+          if (stillThere) {
+            throw new Error(
+              `deletePage("${match.displayName}") resolved but page still exists. ` +
+              `The service principal may not have write permission on this workspace, ` +
+              `or the workspace is not on Premium/PPU capacity.`
+            );
+          }
+          console.log('[PBI Clone] Verified deleted:', pageName);
+        }
+
+        // save() with service principal embed token does NOT persist on Pro workspaces.
+        // saveAs() creates a new report with the current state — backend then swaps cloned_report_id.
+        msgEl.textContent = 'Publishing report...';
+        console.log('[PBI Clone] saveAs name:', data.save_as_name);
+        await editReport.saveAs({ name: data.save_as_name });
+        console.log('[PBI Clone] saveAs complete. Notifying backend...');
+
+        await notifyBackend(true);
+        cleanup();
+        resolve();
+      } catch (err) {
+        console.error('[PBI Clone] Error:', err);
+        await notifyBackend(false);
+        cleanup();
+        reject(err);
+      }
+    });
+
+    editReport.on('error', (e) => {
+      console.error('[PBI Clone] Embed error:', e.detail);
+      clearTimeout(timeout);
+      notifyBackend(false).then(() => {
+        cleanup();
+        reject(new Error(e.detail?.message || JSON.stringify(e.detail) || 'Embed error'));
+      });
+    });
+  });
+}
+
+async function removeAccess(groupPk, accessPk, reportPk) {
+  if (!confirm('Remove report access for this group? The cloned report will be deleted.')) return;
+  const resp = await fetch(DELETE_URL(groupPk, accessPk), {
+    method: 'POST',
+    headers: {'X-CSRFToken': getCsrf()},
+  });
+  if (resp.ok) {
+    updateStatusBadge(reportPk, 'none', 0);
+    // Replace edit/remove buttons with configure button
+    const badge = document.getElementById(`status-badge-${reportPk}`);
+    const btnArea = badge.parentElement;
+    btnArea.innerHTML = `
+      <span class="badge bg-secondary" id="status-badge-${reportPk}">
+        <i class="bi bi-dash me-1"></i>Not configured
+      </span>
+      <button class="btn btn-sm btn-primary" onclick="toggleConfig(${reportPk})">
+        <i class="bi bi-plus-lg me-1"></i>Configure
+      </button>`;
+  }
+}
+
+function updateStatusBadge(reportPk, status, pageCount) {
+  const badge = document.getElementById(`status-badge-${reportPk}`);
+  if (!badge) return;
+  if (status === 'ready') {
+    badge.className = 'badge bg-success';
+    badge.innerHTML = `<i class="bi bi-check2 me-1"></i>Ready (${pageCount} page${pageCount !== 1 ? 's' : ''})`;
+  } else if (status === 'failed') {
+    badge.className = 'badge bg-danger';
+    badge.innerHTML = `<i class="bi bi-x me-1"></i>Failed`;
+  }
+}
+
+function getCsrf() {
+  return document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
+}
+
+function setAll(checked) {
+  document.querySelectorAll('.user-chk').forEach(c => c.checked = checked);
+}
+</script>
+{% endblock %}

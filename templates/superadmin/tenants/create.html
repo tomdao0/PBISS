@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}New Tenant — Step 1{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4 gap-3">
+  <a href="{% url 'superadmin:tenant_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <div>
+    <h4 class="fw-bold mb-0">New Tenant</h4>
+    <small class="text-muted">Step 1 of 2 — Basic setup</small>
+  </div>
+</div>
+
+<!-- Step indicator -->
+<div class="d-flex align-items-center gap-2 mb-4">
+  <span class="badge bg-primary rounded-pill px-3 py-2">1 Basic Setup</span>
+  <i class="bi bi-chevron-right text-muted"></i>
+  <span class="badge bg-secondary rounded-pill px-3 py-2">2 Import Users</span>
+</div>
+
+<div class="row">
+  <div class="col-lg-7">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Tenant Details</div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Name *</label>
+            {{ form.name }}
+            {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:', ' }}</div>{% endif %}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Logo</label>
+            {{ form.logo }}
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">
+          <i class="bi bi-database me-2 text-primary"></i>User Import Configuration
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Source Database *</label>
+            {{ form.source_database }}
+            <div class="form-text">{{ form.source_database.help_text }}</div>
+            {% if form.source_database.errors %}<div class="text-danger small mt-1">{{ form.source_database.errors|join:', ' }}</div>{% endif %}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Email Domains *</label>
+            {{ form.email_domains }}
+            <div class="form-text">{{ form.email_domains.help_text }}</div>
+            {% if form.email_domains.errors %}<div class="text-danger small mt-1">{{ form.email_domains.errors|join:', ' }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">
+          <i class="bi bi-microsoft me-2"></i>Azure AD Group
+        </div>
+        <div class="card-body">
+          {% for choice in form.azure_group_action %}
+          <div class="form-check mb-2">
+            {{ choice.tag }}
+            <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+          </div>
+          {% endfor %}
+          <div id="existingGroupField" class="mt-3 d-none">
+            <label class="form-label">Existing Group Object ID</label>
+            {{ form.azure_group_id }}
+            {% if form.azure_group_id.errors %}<div class="text-danger small mt-1">{{ form.azure_group_id.errors|join:', ' }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="bi bi-arrow-right me-2"></i>Next: Import Users
+        </button>
+        <a href="{% url 'superadmin:tenant_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold"><i class="bi bi-info-circle me-2 text-info"></i>How it works</div>
+      <div class="card-body small text-muted">
+        <ol class="mb-0 ps-3">
+          <li class="mb-2"><strong>Step 1 (this page):</strong> Set tenant name, pick the SQL Server database that holds staff records, and enter the email domain(s) for this tenant.</li>
+          <li class="mb-2"><strong>Step 2:</strong> The system queries <code>STAFFEMAIL</code> and <code>STAFF</code> tables in the selected database, filters by your domains, and shows a preview list.</li>
+          <li><strong>Confirm:</strong> Approve the list to create user accounts and add them to the tenant automatically.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const radios = document.querySelectorAll('input[name="azure_group_action"]');
+  const existingField = document.getElementById('existingGroupField');
+  function toggle() {
+    const val = document.querySelector('input[name="azure_group_action"]:checked')?.value;
+    existingField.classList.toggle('d-none', val !== 'assign');
+  }
+  radios.forEach(r => r.addEventListener('change', toggle));
+  toggle();
+</script>
+{% endblock %}

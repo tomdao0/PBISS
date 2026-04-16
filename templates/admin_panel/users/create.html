@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}Add User{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4 gap-3">
+  <a href="{% url 'admin_panel:user_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h4 class="fw-bold mb-0">Add User to {{ tenant.name }}</h4>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-0" id="addUserTabs">
+      {% if staff_emails %}
+      <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabList">
+          <i class="bi bi-list-check me-1"></i>Chọn từ danh sách
+          <span class="badge bg-secondary ms-1">{{ staff_emails|length }}</span>
+        </button>
+      </li>
+      {% endif %}
+      <li class="nav-item">
+        <button class="nav-link {% if not staff_emails %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabCustom">
+          <i class="bi bi-person-plus me-1"></i>Thêm tùy chỉnh
+        </button>
+      </li>
+    </ul>
+
+    <div class="tab-content border border-top-0 rounded-bottom p-4 bg-white shadow-sm">
+
+      <!-- ── Tab 1: From list ─────────────────────────────────── -->
+      {% if staff_emails %}
+      <div class="tab-pane fade show active" id="tabList">
+        <form method="post" id="formList">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="list">
+
+          <!-- Toolbar -->
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <input type="text" id="listSearch" class="form-control form-control-sm"
+                   placeholder="Tìm email hoặc tên..." style="max-width:260px">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSelectAll">Chọn tất cả</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnDeselectAll">Bỏ chọn</button>
+            <span class="ms-auto text-muted small">
+              Đã chọn: <strong id="selectedCount">0</strong>
+            </span>
+          </div>
+
+          <!-- List -->
+          <div id="staffList" style="max-height:360px;overflow-y:auto;border:1px solid #dee2e6;border-radius:.375rem;">
+            {% for s in staff_emails %}
+            <label class="d-flex align-items-center gap-2 px-3 py-2 staff-row border-bottom mb-0 hover-bg"
+                   data-email="{{ s.email|lower }}"
+                   data-name="{{ s.staff_name|lower }}"
+                   style="cursor:pointer;transition:background .1s">
+              <input type="checkbox" name="emails" value="{{ s.email }}" class="form-check-input staff-cb mt-0">
+              <span class="flex-grow-1">
+                <span class="fw-semibold small">{{ s.email }}</span>
+                {% if s.staff_name %}
+                <span class="text-muted small ms-2">{{ s.staff_name }}</span>
+                {% endif %}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary px-4" id="btnSubmitList" disabled>
+              <i class="bi bi-person-plus me-2"></i>Thêm <span id="btnCount">0</span> người dùng
+            </button>
+            <a href="{% url 'admin_panel:user_list' %}" class="btn btn-outline-secondary">Huỷ</a>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+
+      <!-- ── Tab 2: Custom ────────────────────────────────────── -->
+      <div class="tab-pane fade {% if not staff_emails %}show active{% endif %}" id="tabCustom">
+        <form method="post" id="formCustom">
+          {% csrf_token %}
+          <input type="hidden" name="mode" value="custom">
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
+            <input type="email" name="email" id="customEmail"
+                   class="form-control" placeholder="name@company.com"
+                   autocomplete="off" required>
+            {% if domains %}
+            <div class="mt-1 d-flex flex-wrap gap-1">
+              {% for d in domains %}
+              <span class="badge bg-light text-secondary border domain-badge"
+                    style="cursor:pointer;font-size:.8rem"
+                    data-domain="{{ d }}">@{{ d }}</span>
+              {% endfor %}
+            </div>
+            <div id="domainError" class="text-danger small mt-1 d-none"></div>
+            {% else %}
+            <div class="text-muted small mt-1">Tenant chưa cấu hình domain — mọi email đều được chấp nhận.</div>
+            {% endif %}
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col">
+              <label class="form-label">Tên</label>
+              <input type="text" name="first_name" class="form-control" placeholder="Nguyễn">
+            </div>
+            <div class="col">
+              <label class="form-label">Họ</label>
+              <input type="text" name="last_name" class="form-control" placeholder="Văn A">
+            </div>
+          </div>
+
+          <div class="alert alert-info small py-2 mb-3">
+            <i class="bi bi-info-circle me-1"></i>
+            User sẽ đăng nhập bằng <strong>Microsoft OAuth2</strong> — không cần tạo mật khẩu.
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-person-plus me-2"></i>Thêm User
+            </button>
+            <a href="{% url 'admin_panel:user_list' %}" class="btn btn-outline-secondary">Huỷ</a>
+          </div>
+        </form>
+      </div>
+
+    </div><!-- /tab-content -->
+  </div><!-- /col -->
+
+  <!-- Info panel -->
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm bg-light">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3">
+          <i class="bi bi-info-circle me-2 text-primary"></i>Quy trình thêm user
+        </h6>
+        <ol class="small text-muted ps-3 mb-0">
+          <li class="mb-2">Tài khoản mới được tạo và thêm vào tenant <strong>{{ tenant.name }}</strong>.</li>
+          {% if tenant.azure_group_id %}
+          <li class="mb-2">User được <strong>mời vào Azure AD</strong> và thêm vào nhóm <strong>{{ tenant.azure_group_name }}</strong>.</li>
+          {% else %}
+          <li class="mb-2 text-warning">
+            <i class="bi bi-exclamation-triangle me-1"></i>Chưa cấu hình Azure AD group — user chỉ được thêm vào hệ thống.
+          </li>
+          {% endif %}
+          <li>User có thể đăng nhập và xem các report được gán cho tenant.</li>
+        </ol>
+        {% if domains %}
+        <hr class="my-3">
+        <div class="small">
+          <span class="fw-semibold">Domain được phép:</span>
+          <div class="mt-1 d-flex flex-wrap gap-1">
+            {% for d in domains %}
+            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">@{{ d }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hover-bg:hover { background: #f8f9fa; }
+  .staff-row.selected { background: #e8f4fd; }
+</style>
+
+<script>
+  // ── List tab ──────────────────────────────────────────────────────────────
+  const cbList      = () => document.querySelectorAll('.staff-cb');
+  const countEl     = document.getElementById('selectedCount');
+  const btnCountEl  = document.getElementById('btnCount');
+  const submitBtn   = document.getElementById('btnSubmitList');
+
+  function updateCount() {
+    const n = document.querySelectorAll('.staff-cb:checked').length;
+    if (countEl)   countEl.textContent  = n;
+    if (btnCountEl) btnCountEl.textContent = n;
+    if (submitBtn) submitBtn.disabled = n === 0;
+  }
+
+  document.querySelectorAll('.staff-cb').forEach(cb => {
+    cb.addEventListener('change', function () {
+      this.closest('.staff-row').classList.toggle('selected', this.checked);
+      updateCount();
+    });
+  });
+
+  document.getElementById('btnSelectAll')?.addEventListener('click', () => {
+    document.querySelectorAll('.staff-row:not([style*="display: none"]) .staff-cb').forEach(cb => {
+      cb.checked = true;
+      cb.closest('.staff-row').classList.add('selected');
+    });
+    updateCount();
+  });
+
+  document.getElementById('btnDeselectAll')?.addEventListener('click', () => {
+    cbList().forEach(cb => {
+      cb.checked = false;
+      cb.closest('.staff-row').classList.remove('selected');
+    });
+    updateCount();
+  });
+
+  document.getElementById('listSearch')?.addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('.staff-row').forEach(row => {
+      const match = row.dataset.email.includes(q) || row.dataset.name.includes(q);
+      row.style.display = match ? '' : 'none';
+    });
+  });
+
+  // ── Custom tab: domain validation ────────────────────────────────────────
+  const domains    = [{% for d in domains %}"{{ d }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+  const emailInput = document.getElementById('customEmail');
+  const errEl      = document.getElementById('domainError');
+
+  if (emailInput && domains.length) {
+    // Click domain badge → fill suffix
+    document.querySelectorAll('.domain-badge').forEach(badge => {
+      badge.addEventListener('click', () => {
+        const cur = emailInput.value;
+        const base = cur.includes('@') ? cur.split('@')[0] : cur;
+        emailInput.value = base + '@' + badge.dataset.domain;
+        emailInput.focus();
+        validateDomain();
+      });
+    });
+
+    function validateDomain() {
+      const val = emailInput.value;
+      if (!val.includes('@')) { errEl?.classList.add('d-none'); return true; }
+      const d = val.split('@').pop().toLowerCase();
+      if (domains.includes(d)) {
+        errEl?.classList.add('d-none');
+        emailInput.classList.remove('is-invalid');
+        return true;
+      }
+      if (errEl) {
+        errEl.textContent = `Domain "@${d}" không được phép. Hợp lệ: ${domains.map(x => '@'+x).join(', ')}`;
+        errEl.classList.remove('d-none');
+      }
+      emailInput.classList.add('is-invalid');
+      return false;
+    }
+
+    emailInput.addEventListener('blur', validateDomain);
+
+    document.getElementById('formCustom')?.addEventListener('submit', function (e) {
+      if (!validateDomain()) e.preventDefault();
+    });
+  }
+</script>
+{% endblock %}

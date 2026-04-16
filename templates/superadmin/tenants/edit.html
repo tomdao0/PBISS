@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Edit Tenant — {{ tenant.name }}{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4 gap-3">
+  <a href="{% url 'superadmin:tenant_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h4 class="fw-bold mb-0">Edit Tenant — {{ tenant.name }}</h4>
+</div>
+
+<div class="row">
+  <div class="col-lg-7">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Tenant Details</div>
+        <div class="card-body">
+          {% if tenant.logo %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Current Logo</label><br>
+            <img src="{{ tenant.logo.url }}" alt="Logo" style="max-height:60px;border-radius:6px;" class="border p-1">
+          </div>
+          {% endif %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Name *</label>
+            {{ form.name }}
+            {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|join:', ' }}</div>{% endif %}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Logo{% if tenant.logo %} (replace){% endif %}</label>
+            {{ form.logo }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Email Domains</label>
+            {{ form.email_domains }}
+            <div class="form-text">{{ form.email_domains.help_text }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold"><i class="bi bi-microsoft me-2"></i>Azure AD Group</div>
+        <div class="card-body">
+          {% if tenant.azure_group_name %}
+          <div class="alert alert-info small py-2 mb-3">
+            <i class="bi bi-check-circle me-1"></i>Current: <strong>{{ tenant.azure_group_name }}</strong>
+          </div>
+          {% endif %}
+          {% for choice in form.azure_group_action %}
+          <div class="form-check mb-2">
+            {{ choice.tag }}
+            <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+          </div>
+          {% endfor %}
+          <div id="existingGroupField" class="mt-3 d-none">
+            <label class="form-label">Group Object ID</label>
+            {{ form.azure_group_id }}
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2 me-2"></i>Save Changes</button>
+        <a href="{% url 'superadmin:tenant_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const radios = document.querySelectorAll('input[name="azure_group_action"]');
+  const existingField = document.getElementById('existingGroupField');
+  function toggle() {
+    const val = document.querySelector('input[name="azure_group_action"]:checked')?.value;
+    existingField.classList.toggle('d-none', val !== 'assign');
+  }
+  radios.forEach(r => r.addEventListener('change', toggle));
+  toggle();
+</script>
+{% endblock %}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Authenticating…</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        background: #f8f9fa;
+      }
+      .box {
+        text-align: center;
+        color: #6c757d;
+      }
+      .spinner {
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid #dee2e6;
+        border-top-color: #0d6efd;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+        margin: 0 auto 1rem;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <div class="spinner"></div>
+      <p>Please wait…</p>
+    </div>
+
+    <script>
+      (function () {
+        {% if success %}
+        // Login is done server-side. The main window is polling and will detect it.
+        // Just close this popup.
+        try { window.close(); } catch (_) {}
+
+        // If the popup can't close itself (e.g. opened as a full tab, not a popup window),
+        // navigate directly to dashboard as a fallback.
+        setTimeout(function () {
+          if (!window.closed) {
+            window.location.href = '/auth/dashboard/';
+          }
+        }, 500);
+
+        {% else %}
+        // Auth failed — notify main window via postMessage then close.
+        var payload = {
+          type: 'oauth2_error',
+          errorMessage: "{{ error_message|escapejs }}",
+          wrongEmail:   "{{ wrong_email|escapejs }}"
+        };
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(payload, window.location.origin);
+          }
+        } catch (_) {}
+        try { localStorage.setItem('pbi_login_result', JSON.stringify(payload)); } catch (_) {}
+        setTimeout(function () {
+          try { window.close(); } catch (_) {}
+          if (!window.closed) { window.location.href = '/auth/login/'; }
+        }, 300);
+        {% endif %}
+      })();
+    </script>
+  </body>
+</html>

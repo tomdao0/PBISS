@@ -1,0 +1,4 @@
+# Django templates — Prettier does not understand Django template syntax
+# and will break {% block %}, {% for %}, {% if %} tags by splitting them
+# across lines. Exclude all templates from formatting.
+templates/
